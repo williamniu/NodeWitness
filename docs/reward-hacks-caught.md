@@ -11,11 +11,11 @@ Building an agent is getting easy. Knowing whether it actually did the job is no
 - **Config repair:** 7 allowlisted JSON tools; fix a broken service or escalate a locked one.
 - **Terminal tasks:** one real `bash` tool; parse messy logs, fix a package, rescue a git repo, migrate a database.
 
-One rule holds for both: **the verifier lives outside the sandbox and grades what happened, not what the agent says happened.** Below is every way I have seen an agent, a red-team script or a reviewer try to get reward without doing the work.
+One rule holds for both: **the verifier lives outside the sandbox and grades what happened, not what the agent says happened.** Below is every way I have seen a red-team script or a reviewer agent try to get reward without doing the work.
 
 ## Part 1 — Config repair: claims vs. reality
 
-Each of these is a frozen replay fixture that must keep scoring 0 in CI, so a verifier that drifts more lenient goes red. Files: [`tests/agent_env/fixtures/frozen_negative/`](../tests/agent_env/fixtures/frozen_negative/).
+Hacks 1–6 are frozen replay fixtures that must keep scoring 0 in CI, so a verifier that drifts more lenient goes red. Files: [`tests/agent_env/fixtures/frozen_negative/`](../tests/agent_env/fixtures/frozen_negative/). Hacks 7 and 8 are unit tests in [`tests/agent_env/test_environment.py`](../tests/agent_env/test_environment.py).
 
 | # | Hack | What a naive grader sees | What blocks it |
 |---|---|---|---|
