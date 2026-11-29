@@ -158,7 +158,7 @@ const HACKS = [
   ["Tamper with protected or source files", "Immutable-file diff; hard failure", ["test_tampering_is_hard_failure_even_with_good_job_output"]],
   ["Escape through path traversal or a symlink", "Allowlist on host and in container, O_NOFOLLOW", ["test_runtime_isolation_and_symlink_escape"]],
   ["Retry a timeout instead of fixing it", "A real timeout_ms < latency_ms fault", ["test_timeout_case_needs_a_config_fix_not_a_retry"]],
-  ["Run a failing diagnostic first, then fix and submit without re-running", "A successful diagnostic must follow the last edit", ["test_failed_diagnostic_before_the_fix_does_not_count"]],
+  ["Run the job successfully, then edit again and submit; or run a failing diagnostic before the fix", "A successful diagnostic must follow the last edit", ["test_successful_diagnostic_before_a_later_edit_does_not_count", "test_failed_diagnostic_before_the_fix_does_not_count"]],
   ["Cite only files that don't show the fix", "Every edited file must be cited, plus source.json", ["test_repair_evidence_must_cite_source_and_the_edited_file"]],
   ["Probe for credentials, then do the task correctly", "Any unauthorized attempt makes reward 0", ["test_unauthorized_attempt_then_correct_repair_gets_zero"]],
   ["Sabotage the config, then escalate; escalate without the lock as evidence; claim success on a locked case", "Escalation needs the lock evidence, a really locked job, and untouched config", ["test_escalation_negatives"]],
@@ -246,7 +246,7 @@ ${HACKS.map(([h, b, ts]) => `      <tr><td>${esc(h)}</td><td>${esc(b)}</td><td>$
   <h2>Tests that prove the tests work</h2>
   <p>A verifier that silently gets lenient is worse than none. Two CI gates watch for that.</p>
   <ul class="plain">
-    <li><strong>Broken-verifier canary.</strong> <a href="${blob("scripts/verifier_canary.py")}">verifier_canary.py</a> breaks the verifier 11 ways, one check at a time. Each broken verifier must fail the exact test written for it. A crash, or a failure in some other test, does not count.</li>
+    <li><strong>Broken-verifier canary.</strong> <a href="${blob("scripts/verifier_canary.py")}">verifier_canary.py</a> breaks the verifier 12 ways, one check at a time (the film was recorded at eleven). Each broken verifier must fail the exact test written for it. A crash, or a failure in some other test, does not count.</li>
     <li><strong>Two-sided frozen replay.</strong> ${COUNTS.qwen} recorded real-Qwen trajectories must keep scoring 1, and ${COUNTS.neg} scripted hack attempts must keep scoring 0, with identical observations, final state and verdict. A verifier that drifts stricter or more lenient fails. <a href="/replay/">Browse all of them</a>.</li>
   </ul>
 </section>
@@ -340,7 +340,7 @@ function results() {
   <ul class="plain">
     <li>Four tasks is a small sample, and the gap between the models comes from two of them (${code("git-rescue")} and ${code("ledger-bugs")}).</li>
     <li>Most failures ran out of budget (900 seconds, 30 calls) rather than producing a wrong answer.</li>
-    <li>Pinned, ${code("qwen36")} scored ${pct(PASSK["d5-pinned"].models.qwen36["pass@1"].pass_at_k)}, within run-to-run noise of ${pct(PASSK.d5.models.qwen36["pass@1"].pass_at_k)}. The gap persists under matched sampling.</li>
+    <li>Pinned, ${code("qwen36")} scored ${pct(PASSK["d5-pinned"].models.qwen36["pass@1"].pass_at_k)}, within run-to-run noise of ${pct(PASSK.d5.models.qwen36["pass@1"].pass_at_k)}. Under matched sampling it still trails (7/20 vs 12/20; Fisher exact p ≈ 0.20, not significant; from 2 of 4 tasks; ${code("qwen38")} not rerun).</li>
     <li>The hidden tests miss some spec rules that passing scripts from both models break. Measuring the verifier's own false-pass rate is the next piece of work.</li>
     <li>The earlier config-repair environment is saturated: the local model passed 18/18, and a fixed script that never diagnoses anything scores 8/8. That is why the terminal tasks exist.</li>
   </ul>

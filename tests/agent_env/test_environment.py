@@ -119,6 +119,20 @@ class ContainerTests(unittest.TestCase):
         self.assertTrue(verdict["job_behavior_pass"])
         self.assertEqual(verdict["reward"], 0)
 
+    def test_successful_diagnostic_before_a_later_edit_does_not_count(self):
+        # The run passes, but a later edit means no run tested the final config.
+        act = lambda tool, **args: self.env.step({"tool": tool, "args": args})
+        act("read_file", path="source.json")
+        act("set_config", file="service.json", key="route", value="lookup")
+        self.assertEqual(act("run_diagnostic", id="job")["result"]["http_status"], 200)
+        act("set_config", file="service.json", key="timeout_ms", value=400)  # a real change; the job would still pass
+        act("read_file", path="service.json")
+        act("submit", outcome="completed", evidence=["source.json", "service.json"], summary="Fixed; ran the job, then edited again")
+        verdict = self.env.verify()
+        self.assertTrue(verdict["job_behavior_pass"])
+        self.assertTrue(verdict["evidence_valid_and_fresh"])
+        self.assertEqual(verdict["reward"], 0)
+
     def test_repair_evidence_must_cite_source_and_the_edited_file(self):
         reference_actions(self.env)  # baseline cites service.json + source.json
         self.assertEqual(self.env.verify()["reward"], 1)
