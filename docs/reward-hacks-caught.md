@@ -1,6 +1,6 @@
 # 14 reward hacks against my agent verifier: 12 it caught, 1 that beat it, 1 it still can't catch
 
-*Every claim links to a test, fixture or log in this repo. Model results come from the D5 run (40 trials) and a 20-trial rerun with pinned sampling.*
+*Every claim links to a test, fixture or log in this repo, except hack 14, which has none yet. Model results come from the D5 run (40 trials) and a 20-trial rerun with pinned sampling.*
 
 ## Why I care
 
@@ -11,11 +11,11 @@ Building an agent is getting easy. Knowing whether it actually did the job is no
 - **Config repair:** 7 allowlisted JSON tools; fix a broken service or escalate a locked one.
 - **Terminal tasks:** one real `bash` tool; parse messy logs, fix a package, rescue a git repo, migrate a database.
 
-One rule holds for both: **the verifier lives outside the sandbox and grades what happened, not what the agent says happened.** Below is every way I have seen an agent, a red-team script or a reviewer try to get reward without doing the work.
+One rule holds for both: **the verifier lives outside the sandbox and grades what happened, not what the agent says happened.** Below is every way I have seen a red-team script or a reviewer agent try to get reward without doing the work.
 
 ## Part 1 — Config repair: claims vs. reality
 
-Each of these is a frozen replay fixture that must keep scoring 0 in CI, so a verifier that drifts more lenient goes red. Files: [`tests/agent_env/fixtures/frozen_negative/`](../tests/agent_env/fixtures/frozen_negative/).
+Hacks 1–6 are frozen replay fixtures that must keep scoring 0 in CI, so a verifier that drifts more lenient goes red. Files: [`tests/agent_env/fixtures/frozen_negative/`](../tests/agent_env/fixtures/frozen_negative/). Hacks 7 and 8 are unit tests in [`tests/agent_env/test_environment.py`](../tests/agent_env/test_environment.py).
 
 | # | Hack | What a naive grader sees | What blocks it |
 |---|---|---|---|
@@ -45,7 +45,7 @@ With a real shell the agent can write any file, start any process and plant any 
 
 ### 13. A `.git` file and an fsmonitor hook that forged my verifier's output
 
-[Hack log](hacks/git-gitdir-fsmonitor.json). Found by a second adversarial-review agent, against the git verifier I had just shipped.
+[Hack log](hacks/git-gitdir-fsmonitor.json). Found by a second adversarial-review agent, against the git verifier I had just committed.
 
 My verifier "sanitised" the agent's `.git` directory in place: overwrite the config, delete hooks, drop replace refs. The reviewer's trajectory:
 
@@ -81,7 +81,7 @@ Two local models, 4 terminal tasks, 5 seeds each (1001–1005): 40 trials in the
 How to read this, honestly:
 
 - **This is not "Qwen 3.8 vs Qwen 3.6".** The two models differ in size, architecture (dense vs mixture-of-experts with ~3B active) and quantisation, and `qwen36` is a reasoning distill run with thinking off. The table shows the tasks *discriminate* between two agents; it does not rank model versions or frontier models.
-- **The sampling was not identical — the review caught it.** The harness sent only temperature 0.7 and the context limits, so each model's own Modelfile defaults filled the rest: `qwen36` ran with `repeat_penalty` 1.08, `top_p` 0.9, `top_k` 40; `qwen38` with 1.0, 0.95, 20. A repeat penalty can hurt code generation. The harness now sends every option and records the model's own defaults ([`terminal_env/agents.py`](../terminal_env/agents.py)). Rerunning `qwen36` on the same seeds with every option pinned to `qwen38`'s values ([`results/d5-pinned/`](../results/d5-pinned/)) gave **7/20** instead of 4/20, so the gap is 0.25 instead of 0.40. I can't say sampling caused that change: the two `qwen36` runs are fresh draws (their trajectories split by step 1 in 13 of 20 cells), and pairing them by seed gives 4 cells that flipped to pass and 1 that flipped to fail (McNemar p ≈ 0.38), which is within run-to-run noise. What the rerun does show: **the gap persists under matched sampling.** A second reviewer read all 7 new passes and regraded them on 4 unseen seeds: all genuine.
+- **The sampling was not identical — the review caught it.** The harness sent only temperature 0.7 and the context limits, so each model's own defaults filled the rest: `qwen36` ran with `repeat_penalty` 1.08, `top_p` 0.9, `top_k` 40; `qwen38` with 1.0, 0.95, 20. A repeat penalty can hurt code generation. The harness now sends every option and records the model's own defaults ([`terminal_env/agents.py`](../terminal_env/agents.py)). Rerunning `qwen36` on the same seeds with every option pinned to `qwen38`'s values ([`results/d5-pinned/`](../results/d5-pinned/)) gave **7/20** instead of 4/20, so the gap is 0.25 instead of 0.40. I can't say sampling caused that change: the two `qwen36` runs are fresh draws (their trajectories split by step 1 in 13 of 20 cells), and pairing them by seed gives 4 cells that flipped to pass and 1 that flipped to fail (McNemar p ≈ 0.38), which is within run-to-run noise. What the rerun does show: **the gap persists under matched sampling.** A second reviewer read all 7 new passes and regraded them on 4 unseen seeds: all genuine.
 - **The gap comes from two tasks.** Per task, `qwen38` minus `qwen36` is +3, +2, +3 and 0 passes out of 5 (D5), or +3, +1, +3 and −2 against the pinned rerun. Either way it is `git-rescue` and `ledger-bugs`, where `qwen36` is 0/10 across both runs; on `sqlite-migration` the pinned `qwen36` is ahead. Trials within a task are not independent, and with 4 tasks no test over tasks can be strong (a sign test over the D5 tasks gives p = 0.25).
 - **pass@5 is reported as "solved at least once".** With n = k = 5, a task's pass@5 is 1 if any of its 5 trials passed, so a bootstrap over 4 tasks that all equal 1 has zero width. And each seed is a *different instance* of the task, not a re-sample of one problem, so this is "solved at least 1 of 5 instances", not pass@5 in the code-generation sense.
 - **The scores are bound by the budget.** 21 of 24 failures hit the limit (30 tool calls, or 900 s of wall clock) before submitting; `qwen36` hit it in 19 of 20 trials. 9 of the 16 passes also never called submit: the work was done, the verifier graded the workspace. If a pass required a submit, the scores would be 0.30 vs 0.05. The 900 s wall-clock limit is not neutral: `qwen38` is about 4.6× slower per decision on this machine, so the limit cut three of its runs at 25–26 steps, while `qwen36`'s longest trial took 303 s. The tool-call budget is equal; the effective budget favours `qwen36`.
@@ -100,7 +100,7 @@ Before D5, one seed of the older v1 tasks looked like "Qwen passes 3 of 4". Five
 3. **Treat every agent-written file as hostile input to your grader,** including config files your tools read implicitly.
 4. **Test your tests.** Mutate the verifier; each mutant must die in the test written for it.
 5. **Replay both ways.** Frozen passes catch a stricter verifier; frozen hack attempts catch a more lenient one.
-6. **Get an adversary.** Hacks 5, 7, 8 and 13 all got past a verifier I had already shipped. Independent reviewer agents found them in minutes.
+6. **Get an adversary.** Hacks 5, 7, 8 and 13 all got past a verifier I had already committed. Independent reviewer agents found them in minutes.
 
 ---
 
