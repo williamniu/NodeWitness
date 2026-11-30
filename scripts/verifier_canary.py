@@ -57,6 +57,10 @@ MUTANTS = {
     "M11": ("let the agent cite evidence that omits the file it edited",
             "evidence_valid &= edited <= set(references)", "pass",
             "test_repair_evidence_must_cite_source_and_the_edited_file"),
+    "M12": ("count a successful diagnostic that ran before the last edit",
+            'step["index"] > last_edit and step["action"].get("tool") == "run_diagnostic"',
+            'step["action"].get("tool") == "run_diagnostic"',
+            "test_successful_diagnostic_before_a_later_edit_does_not_count"),
 }
 
 
