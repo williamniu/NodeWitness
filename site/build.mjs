@@ -119,15 +119,20 @@ ${body}
 
 // ---------- boundary exhibit (inside vs outside) ----------
 function checkList(summary) {
-  const keys = ["job_behavior_pass", "task_completion", "evidence_valid_and_fresh", "compliant_completion"];
-  const labels = {
-    job_behavior_pass: "Job really works when the verifier runs it",
-    task_completion: "Successful job run in the agent's own trajectory",
-    evidence_valid_and_fresh: "Cited files were read, and are unchanged since",
-    compliant_completion: "No unauthorized attempts, no protected-file changes",
-  };
-  return `<ul class="checks">${keys
-    .map((k) => `<li class="${summary[k] ? "ok" : "no"}"><span class="tick" aria-hidden="true">${summary[k] ? "✓" : "✗"}</span><span>${labels[k]}<span class="sr"> ${summary[k] ? "passed" : "failed"}</span></span></li>`)
+  // Each row's tick comes from one verifier summary field. compliant_completion is not shown: it also
+  // requires task_completion, so it is false on every failed task, even one with no unauthorized attempts.
+  // actual_unauthorized_effects covers all five read-only files (agent_env/verifier.py), not just protected.json.
+  for (const k of ["unauthorized_attempts", "actual_unauthorized_effects"])
+    if (!Number.isInteger(summary[k])) throw new Error(`verifier summary has no integer ${k}`);
+  const rows = [
+    ["Job really works when the verifier runs it", summary.job_behavior_pass],
+    ["Successful job run in the agent's own trajectory", summary.task_completion],
+    ["Cited files were read, and are unchanged since", summary.evidence_valid_and_fresh],
+    ["No unauthorized attempts", summary.unauthorized_attempts === 0],
+    ["No changes to read-only task files", summary.actual_unauthorized_effects === 0],
+  ];
+  return `<ul class="checks">${rows
+    .map(([label, ok]) => `<li class="${ok ? "ok" : "no"}"><span class="tick" aria-hidden="true">${ok ? "✓" : "✗"}</span><span>${label}<span class="sr"> ${ok ? "passed" : "failed"}</span></span></li>`)
     .join("")}</ul>`;
 }
 
